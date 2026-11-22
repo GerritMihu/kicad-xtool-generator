@@ -6,7 +6,7 @@
 
 Entwickelt an der HTL Steyr für den **xTool F2 Ultra**: Das Kupfer wird mit dem Faserlaser direkt abgetragen, ohne Ätzen. Das Skript ersetzt die Handarbeit in xTool Studio, also DXF importieren, Objekte zusammenführen und Parameter zuweisen. Übrig bleibt nur noch: **öffnen, ausrichten, starten.**
 
-- eine einzige Datei, nur Python 3 (≥ 3.8), keine weiteren Pakete
+- eine einzige Datei, nur Python 3 (≥ 3.8, getestet 3.10 und 3.13), keine weiteren Pakete
 - läuft unter Linux, Windows und macOS
 - Parameter kommen aus einer Vorlage (`.xs`), die einmal in xTool Studio eingestellt wurde
 
