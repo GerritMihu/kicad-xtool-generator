@@ -79,6 +79,7 @@ class GeneratorTest(unittest.TestCase):
         self.generate("B", "--mirror")
         self.assertTrue(os.path.isfile(os.path.join(self.tmp.name, "board_vorschau.svg")))
 
+    @unittest.skipIf(os.name == "nt", "Symlinks brauchen unter Windows Adminrechte")
     def test_template_found_via_symlink(self):
         link = os.path.join(self.tmp.name, "xtool-generator")
         os.symlink(SCRIPT, link)
