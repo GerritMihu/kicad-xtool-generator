@@ -1,0 +1,27 @@
+xTool-Generator: KiCad-DXF -> fertiges xTool-Studio-Projekt (.xs)
+=================================================================
+
+Die beiden Dateien muessen im selben Ordner liegen:
+  xs_from_dxf.py              das Programm (nur Python 3 noetig)
+  vorlage_xtool_f2_ultra.xs   Material + Laser-Parameter fuer den F2 Ultra
+
+1. KiCad -> Leiterplatteneditor -> Datei -> Plotten
+     Plotformat: DXF, Lage F.Cu (oder B.Cu) anhaken
+     Rechts "Auf allen Lagen plotten": Edge.Cuts anhaken
+     Bohrlochmarkierungen: Kleine Bohrlochmarkierung
+     DXF-Optionen: Konturen ein, Millimeter
+     -> Plotten, dann "Bohrdateien erzeugen ..." -> Erzeugen
+
+2. Im Terminal (im Ordner mit den Dateien):
+     python3 xs_from_dxf.py MEINPROJEKT-F_Cu.dxf --drill MEINPROJEKT-PTH.drl --preview
+   Unterseite (B.Cu) zusaetzlich mit --mirror
+   Windows: "py" statt "python3"
+
+3. MEINPROJEKT-F_Cu_vorschau.svg im Browser ansehen:
+     grau = wird graviert, rot = Konturschnitt, blau = Bohrungen
+
+4. xTool Studio -> Oeffnen -> MEINPROJEKT-F_Cu.xs
+   Platine ausrichten, Absaugung ein, Bearbeitung starten.
+   Laser nur mit Lehrkraft bedienen!
+
+Doku: https://github.com/GerritMihu/PCB-Production-with-Laser
