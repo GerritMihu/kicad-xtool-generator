@@ -36,6 +36,13 @@ Für viele Rechner per Ansible siehe [Verteilen per Ansible](#verteilen-per-ansi
 
 Danach *Bohrdateien erzeugen …* → Excellon.
 
+Oder ohne Oberfläche per `kicad-cli` (im Projektordner ausführen; `--use-contours` ist Pflicht, sonst fehlt die innere Randkontur):
+
+```bash
+kicad-cli pcb export dxf --layers F.Cu,Edge.Cuts --mode-single --use-contours --output-units mm --drill-shape-opt 1 -o laser/MEINPROJEKT-F_Cu.dxf MEINPROJEKT.kicad_pcb
+kicad-cli pcb export drill --format excellon --excellon-separate-th --excellon-units mm -o laser/ MEINPROJEKT.kicad_pcb
+```
+
 **2. Projekt erzeugen:**
 
 ```bash
