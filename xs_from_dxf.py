@@ -32,7 +32,7 @@ import time
 import uuid
 import zipfile
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 # ---------------------------------------------------------------- DXF -> Konturen
 # KiCad schreibt im Polygonmodus lose LINE/ARC/CIRCLE-Elemente. Diese werden zu
@@ -381,6 +381,51 @@ def add_hole_bindings(mode, cut_id, hole_id):
         bindings.append(nb)
 
 
+def split_hole_canvas(files, canvas_file, hole_id):
+    """Verschiebt die Bohrungen auf eine eigene Leinwand, die vor der Gravur
+    bearbeitet wird (xTool hält die Ebenenreihenfolge innerhalb einer Leinwand
+    nicht zuverlässig ein)."""
+    main_id = canvas_file.split("/")[1]
+    hid = str(uuid.uuid4())
+    doc = json.loads(files[canvas_file])
+    hdisp = [d for d in doc["displays"] if d["id"] == hole_id]
+    doc["displays"] = [d for d in doc["displays"] if d["id"] != hole_id]
+    files[canvas_file] = json.dumps(doc, indent=2).encode()
+    files[f"canvases/{hid}/displays-0.json"] = json.dumps({**doc, "displays": hdisp}, indent=2).encode()
+
+    meta_file = f"canvases/{main_id}.json"
+    meta = json.loads(files[meta_file])
+    hmeta = copy.deepcopy(meta)
+    lay = meta["layerData"].pop(HOLE_LAYER)
+    for v in meta["layerData"].values():
+        v["order"] = max(1, v.get("order", 2) - 1)
+    meta["chunkLayout"]["displayCount"] = len(doc["displays"])
+    meta["title"] = "2 Gravur + Kontur"
+    hmeta.update(id=hid, title="1 Bohrungen", layerData={HOLE_LAYER: lay})
+    hmeta["chunkLayout"]["displayCount"] = 1
+    hmeta["groupData"] = {}
+    files[meta_file] = json.dumps(meta, indent=2).encode()
+    files[f"canvases/{hid}.json"] = json.dumps(hmeta, indent=2).encode()
+
+    dev_file = next(n for n in files if n.startswith("devices/") and n.endswith(".json"))
+    dev = json.loads(files[dev_file])
+    proc = dev["processing"][main_id]
+    hproc = copy.deepcopy(proc)
+    hproc["id"] = hid
+    for m, mode in proc["modes"].items():
+        prim = next(b["bindingId"] for b in mode["bindings"] if hole_id in b.get("displayIds", []))
+        grp = lambda b: b["bindingId"] == prim or b.get("shadowOf") == prim  # noqa: E731
+        hmode = hproc["modes"][m]
+        hmode["bindings"] = [dict(b, canvasId=hid) for b in mode["bindings"] if grp(b)]
+        mode["bindings"] = [b for b in mode["bindings"] if not grp(b)]
+        for md in (mode, hmode):
+            used = {p for b in md["bindings"] for p in b.get("patchIds", [])}
+            md["patches"] = {k: v for k, v in md["patches"].items() if k in used}
+    dev["processing"] = {hid: hproc, **dev["processing"]}
+    files[dev_file] = json.dumps(dev, indent=2).encode()
+    return hid
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     here = os.path.dirname(os.path.realpath(__file__))  # auch über Symlink in /usr/local/bin
@@ -397,6 +442,9 @@ def main():
     ap.add_argument("--drill", action="extend", nargs="+", default=[],
                     help="Excellon-Bohrdatei (mehrfach möglich: PTH, NPTH); Bohrungen werden "
                          "zuerst mit den Schnitt-Parametern ausgeschnitten")
+    ap.add_argument("--eine-leinwand", action="store_true",
+                    help="Bohrungen nicht auf eigene Leinwand legen, sondern als erste Ebene "
+                         "(Reihenfolge wird von xTool nicht immer eingehalten)")
     a = ap.parse_args()
     if not os.path.isfile(a.template):
         sys.exit(f"Vorlage nicht gefunden: {a.template}")
@@ -468,12 +516,19 @@ def main():
                 mode["data"]["isProcessByLayer"] = True
     files[dev_file] = json.dumps(dev, indent=2).encode()
 
+    hole_canvas = None
+    if holes and not a.eine_leinwand:
+        hole_canvas = split_hole_canvas(files, canvas_file, holes["id"])
+
     now = int(time.time() * 1000)
     proj = json.loads(files["project.json"])
     pid = str(uuid.uuid4())
     proj.update(projectId=pid, projectTraceID=pid, created=now, modify=now,
                 projectName=a.name or os.path.splitext(os.path.basename(a.out))[0])
     proj.setdefault("customProjectData", {})["projectTraceID"] = pid
+    if hole_canvas:
+        proj["modules"]["canvases"] = [hole_canvas] + proj["modules"]["canvases"]
+        proj["activeCanvasId"] = hole_canvas
     proj.get("versionInfo", {})["savedAt"] = now
     files["project.json"] = json.dumps(proj, indent=2).encode()
 
@@ -485,6 +540,14 @@ def main():
                 out.writestr(n, b"")
             else:
                 out.writestr(n, files[n])
+        names = set(z.namelist())
+        for n in sorted(files, key=lambda n: n.count("/")):
+            if n not in names:
+                d = n.rsplit("/", 1)[0] + "/"
+                if d not in names:
+                    out.writestr(d, b"")
+                    names.add(d)
+                out.writestr(n, files[n])
     with open(a.out, "wb") as f:
         f.write(buf.getvalue())
     if a.preview:
@@ -493,7 +556,9 @@ def main():
         print(f"Vorschau: {pv}")
     print(f"{a.out}: Füllung {geo['w']:.2f} x {geo['h']:.2f} mm ({geo['n_fill']} Konturen), "
           f"Schnitt {geo['cw']:.2f} x {geo['ch']:.2f} mm"
-          + (f", {geo['holes']['n']} Bohrungen (zuerst)" if geo["holes"] else ""))
+          + (f", {geo['holes']['n']} Bohrungen" if geo["holes"] else "")
+          + (" auf eigener Leinwand '1 Bohrungen' (zuerst starten)" if hole_canvas
+             else " (erste Ebene)" if geo["holes"] else ""))
 
 
 if __name__ == "__main__":

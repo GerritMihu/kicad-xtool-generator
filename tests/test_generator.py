@@ -36,8 +36,11 @@ class GeneratorTest(unittest.TestCase):
         return load(self.out)
 
     def displays(self, files):
-        name = next(n for n in files if n.endswith("/displays-0.json"))
-        return json.loads(files[name])["displays"]
+        proj = json.loads(files["project.json"])
+        out = []
+        for cid in reversed(proj["modules"]["canvases"]):
+            out += json.loads(files[f"canvases/{cid}/displays-0.json"])["displays"]
+        return out
 
     def test_three_objects_with_valid_vector(self):
         files = self.generate()
@@ -69,9 +72,26 @@ class GeneratorTest(unittest.TestCase):
                         self.assertIn(p, mode["patches"])
         self.assertEqual(bound, ids)
 
-    def test_holes_layer_first(self):
+    def test_holes_on_first_canvas(self):
         files = self.generate()
-        meta = json.loads(files[next(n for n in files if n.startswith("canvases/") and n.count("/") == 1)])
+        proj = json.loads(files["project.json"])
+        first, main = proj["modules"]["canvases"]
+        self.assertEqual(proj["activeCanvasId"], first)
+        hd = json.loads(files[f"canvases/{first}/displays-0.json"])["displays"]
+        md = json.loads(files[f"canvases/{main}/displays-0.json"])["displays"]
+        self.assertEqual([x["isFill"] for x in hd], [False])
+        self.assertEqual([x["isFill"] for x in md], [True, False])
+        dev = json.loads(files[next(n for n in files if n.startswith("devices/"))])
+        self.assertEqual(list(dev["processing"]), [first, main])
+        for cid, proc in dev["processing"].items():
+            for mode in proc["modes"].values():
+                self.assertTrue(all(b["canvasId"] == cid for b in mode["bindings"]))
+
+    def test_one_canvas_holes_layer_first(self):
+        files = self.generate("F", "--eine-leinwand")
+        self.assertEqual(len(json.loads(files["project.json"])["modules"]["canvases"]), 1)
+        meta = json.loads(files[next(n for n in files if n.startswith("canvases/") and n.endswith(".json")
+                                     and n.count("/") == 1)])
         first = min(meta["layerData"].items(), key=lambda kv: kv[1]["order"])[0]
         self.assertEqual(first, self.displays(files)[2]["layerTag"])
 

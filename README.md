@@ -53,13 +53,14 @@ python3 xs_from_dxf.py MEINPROJEKT-F_Cu.dxf --drill MEINPROJEKT-PTH.drl --previe
 
 **3. Kontrollieren:** `MEINPROJEKT-F_Cu_vorschau.svg` im Browser öffnen. Grau = wird graviert, rot = Konturschnitt, blau = Bohrungen.
 
-**4. Lasern:** In xTool Studio `MEINPROJEKT-F_Cu.xs` **öffnen**, Platine ausrichten, Absaugung einschalten und die Bearbeitung starten.
+**4. Lasern:** In xTool Studio `MEINPROJEKT-F_Cu.xs` **öffnen**, Platine ausrichten, Absaugung einschalten. Dann zuerst die Leinwand **„1 Bohrungen“** starten und danach die Leinwand **„2 Gravur + Kontur“**. Die Platine dazwischen nicht bewegen.
 
 ### Optionen
 
 | Option | Zweck |
 |---|---|
 | `--drill DATEI …` | Bohrdateien (PTH, NPTH). Bohrungen werden mit den Parametern des Konturschnitts **zuerst** ausgeschnitten |
+| `--eine-leinwand` | Bohrungen nicht auf eine eigene Leinwand legen, sondern als erste Ebene (xTool hielt diese Reihenfolge im Test nicht ein) |
 | `--mirror` | Unterseite (B.Cu) spiegeln |
 | `--preview [DATEI]` | SVG-Kontrollbild schreiben |
 | `-o DATEI.xs` | Ausgabename (Standard: wie die DXF) |
@@ -67,9 +68,12 @@ python3 xs_from_dxf.py MEINPROJEKT-F_Cu.dxf --drill MEINPROJEKT-PTH.drl --previe
 
 ### Ergebnis in xTool Studio
 
-1. **Bohrungen**: Schnitt, eigene Ebene, wird zuerst bearbeitet
-2. **Kupfer**: Gravieren (Füllung), gelasert wird nur zwischen den Leiterbahnen
-3. **Platinenumriss**: Schnitt
+- Leinwand **„1 Bohrungen“**: Schnitt mit den Parametern des Konturschnitts. Wird zuerst gestartet, damit die Wärme beim Bohren noch nicht durch die Gravur aufgestaut ist.
+- Leinwand **„2 Gravur + Kontur“**:
+  1. **Kupfer**: Gravieren (Füllung), gelasert wird nur zwischen den Leiterbahnen
+  2. **Platinenumriss**: Schnitt
+
+Die Bohrungen liegen auf einer eigenen Leinwand, weil xTool Studio die Ebenenreihenfolge innerhalb einer Leinwand im Test nicht eingehalten hat.
 
 ## Eigene Parameter / andere Schule
 

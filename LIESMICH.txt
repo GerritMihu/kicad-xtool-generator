@@ -21,7 +21,9 @@ Die beiden Dateien muessen im selben Ordner liegen:
      grau = wird graviert, rot = Konturschnitt, blau = Bohrungen
 
 4. xTool Studio -> Oeffnen -> MEINPROJEKT-F_Cu.xs
-   Platine ausrichten, Absaugung ein, Bearbeitung starten.
+   Platine ausrichten, Absaugung ein.
+   ZUERST Leinwand "1 Bohrungen" starten,
+   DANACH Leinwand "2 Gravur + Kontur" (Platine nicht bewegen).
    Laser nur mit Lehrkraft bedienen!
 
 Doku: https://github.com/GerritMihu/PCB-Production-with-Laser
